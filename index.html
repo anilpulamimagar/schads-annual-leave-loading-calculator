@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCHADS Clause 31.4 Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        /* Hide scrollbars for SharePoint embedding */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 p-2 md:p-4">
+
+    <div class="max-w-4xl mx-auto">
+        <header class="mb-6 text-center">
+            <h1 class="text-2xl font-bold text-slate-800">SCHADS Leave Loading Calculator</h1>
+            <p class="text-slate-500 text-sm">Clause 31.4: Higher of 17.5% vs. Shift Penalties</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Input Section -->
+            <div class="lg:col-span-2 space-y-4">
+                <div class="card p-5 border border-slate-200">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-semibold text-slate-700">Roster Entry</h2>
+                        <div class="flex items-center space-x-2">
+                            <label class="text-xs font-bold uppercase text-slate-400">Base Rate $:</label>
+                            <input type="number" id="baseRate" value="30"
+                                class="w-20 p-1 border rounded text-center focus:ring-2 focus:ring-blue-500 outline-none font-bold"
+                                oninput="calculate()">
+                        </div>
+                    </div>
+
+                    <div id="rosterRows" class="space-y-2">
+                        <!-- Rows added via JS -->
+                    </div>
+
+                    <button onclick="addRow()"
+                        class="mt-4 w-full py-2 border-2 border-dashed border-slate-300 text-slate-500 rounded-lg hover:bg-slate-50 hover:border-slate-400 transition-all font-medium text-sm">
+                        + Add Shift Row
+                    </button>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="lg:col-span-1">
+                <div class="card p-5 border-2 border-blue-600 sticky top-4">
+                    <h2 class="text-lg font-bold text-slate-800 mb-4">Summary</h2>
+
+                    <div class="space-y-3">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-500">Total Hours:</span>
+                            <span id="resHours" class="font-bold">0.0</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-500">Total Base Pay:</span>
+                            <span id="resBasePay" class="font-bold">$0.00</span>
+                        </div>
+
+                        <hr class="border-slate-100">
+
+                        <div class="p-2 bg-slate-50 rounded-lg">
+                            <p class="text-[10px] text-slate-400 uppercase font-black mb-1">Standard (17.5%)</p>
+                            <span class="text-lg font-bold text-slate-700" id="resStandard">$0.00</span>
+                        </div>
+
+                        <div class="p-2 bg-slate-50 rounded-lg">
+                            <p class="text-[10px] text-slate-400 uppercase font-black mb-1">Penalties (Actual)</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-lg font-bold text-slate-700" id="resPenaltyValue">$0.00</span>
+                                <span class="text-[10px] bg-slate-200 px-1 rounded font-bold"
+                                    id="resAvgPercent">0%</span>
+                            </div>
+                        </div>
+
+                        <div id="decisionBox" class="p-4 mt-4 rounded-xl text-center border-t-4 transition-colors">
+                            <p class="text-[10px] uppercase font-black text-slate-500 mb-1">Applied Loading</p>
+                            <p id="resFinal" class="text-2xl font-black">$0.00</p>
+                            <p id="resVerdict" class="text-[10px] mt-1 font-bold"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SHIFT_TYPES = {
+            'Ordinary': 0,
+            'Afternoon (12.5%)': 12.5,
+            'Night (15%)': 15,
+            'Saturday (50%)': 50,
+            'Sunday (100%)': 100
+        };
+
+        let rowCount = 0;
+
+        function addRow() {
+            const container = document.getElementById('rosterRows');
+            const id = rowCount++;
+            const row = document.createElement('div');
+            row.id = `row-${id}`;
+            row.className = "flex gap-2 items-center p-2 bg-white border border-slate-100 rounded-lg hover:border-blue-200 transition-colors";
+
+            row.innerHTML = `
+                <div class="w-16">
+                    <input type="number" step="0.5" class="hours-input w-full p-1.5 text-sm bg-slate-50 border rounded outline-none focus:border-blue-400" placeholder="Hrs" oninput="calculate()">
+                </div>
+                <div class="flex-1">
+                    <select class="type-input w-full p-1.5 text-sm bg-slate-50 border rounded outline-none focus:border-blue-400" onchange="calculate()">
+                        ${Object.keys(SHIFT_TYPES).map(t => `<option value="${SHIFT_TYPES[t]}">${t}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="w-20 text-right">
+                    <span class="penalty-display text-xs font-bold text-slate-500">$0.00</span>
+                </div>
+                <button onclick="removeRow(${id})" class="text-slate-300 hover:text-red-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                </button>
+            `;
+            container.appendChild(row);
+            calculate();
+        }
+
+        function removeRow(id) {
+            document.getElementById(`row-${id}`).remove();
+            calculate();
+        }
+
+        function calculate() {
+            const baseRate = parseFloat(document.getElementById('baseRate').value) || 0;
+            const rows = document.querySelectorAll('#rosterRows > div');
+
+            let totalHours = 0;
+            let totalPenaltyVal = 0;
+
+            rows.forEach(row => {
+                const hours = parseFloat(row.querySelector('.hours-input').value) || 0;
+                const penaltyPercent = parseFloat(row.querySelector('.type-input').value) || 0;
+
+                const penaltyRow = (hours * baseRate) * (penaltyPercent / 100);
+                row.querySelector('.penalty-display').innerText = `$${penaltyRow.toFixed(2)}`;
+
+                totalHours += hours;
+                totalPenaltyVal += penaltyRow;
+            });
+
+            const totalBasePay = totalHours * baseRate;
+            const standardLoading = totalBasePay * 0.175;
+            const avgPenaltyPercent = totalBasePay > 0 ? (totalPenaltyVal / totalBasePay) * 100 : 0;
+
+            document.getElementById('resHours').innerText = totalHours.toFixed(1);
+            document.getElementById('resBasePay').innerText = `$${totalBasePay.toFixed(2)}`;
+            document.getElementById('resStandard').innerText = `$${standardLoading.toFixed(2)}`;
+            document.getElementById('resPenaltyValue').innerText = `$${totalPenaltyVal.toFixed(2)}`;
+            document.getElementById('resAvgPercent').innerText = `${avgPenaltyPercent.toFixed(1)}%`;
+
+            const finalLoading = Math.max(standardLoading, totalPenaltyVal);
+            const decisionBox = document.getElementById('decisionBox');
+            const resFinal = document.getElementById('resFinal');
+            const resVerdict = document.getElementById('resVerdict');
+
+            resFinal.innerText = `$${finalLoading.toFixed(2)}`;
+
+            if (totalHours === 0) {
+                decisionBox.className = "p-4 mt-4 rounded-xl text-center border-t-4 bg-slate-100 border-slate-300";
+                resVerdict.innerText = "Add hours to see results";
+                resFinal.className = "text-2xl font-black text-slate-400";
+            } else if (standardLoading >= totalPenaltyVal) {
+                decisionBox.className = "p-4 mt-4 rounded-xl text-center border-t-4 bg-blue-50 border-blue-500";
+                resVerdict.innerText = "Standard 17.5% is higher";
+                resFinal.className = "text-2xl font-black text-blue-700";
+            } else {
+                decisionBox.className = "p-4 mt-4 rounded-xl text-center border-t-4 bg-emerald-50 border-emerald-500";
+                resVerdict.innerText = "Shift Penalties are higher";
+                resFinal.className = "text-2xl font-black text-emerald-700";
+            }
+        }
+
+        window.onload = () => { for (let i = 0; i < 4; i++) addRow(); };
+    </script>
+</body>
+
+</html>
